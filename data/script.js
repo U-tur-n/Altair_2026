@@ -58,35 +58,33 @@ function initWebSocket() {
   websocket.onmessage = function (evt) {
     try {
       const data = JSON.parse(evt.data);
-      if (data.ax !== undefined)
-        document.getElementById("ax").innerText = data.ax;
-      if (data.ay !== undefined)
-        document.getElementById("ay").innerText = data.ay;
-      if (data.az !== undefined)
-        document.getElementById("az").innerText = data.az;
-      if (data.w !== undefined)
-        document.getElementById("w").innerText = data.w;
-      if (data.x !== undefined)
-        document.getElementById("x").innerText = data.x;
-      if (data.y !== undefined)
-        document.getElementById("y").innerText = data.y;
-      if (data.z !== undefined)
-        document.getElementById("z").innerText = data.z;
-      if (data.roll !== undefined)
-        document.getElementById("roll").innerText = data.roll;
-      if (data.pitch !== undefined)
-        document.getElementById("pitch").innerText = data.pitch;
-      if (data.yaw !== undefined)
-        document.getElementById("yaw").innerText = data.yaw;
-      if (data.latitude !== undefined)
-        document.getElementById("alt").innerText = data.altitude;
-      if (data.x_dist !== undefined)
-        document.getElementById("x_dist").innerText = data.x_dist;
-      if (data.y_dist !== undefined)
-        document.getElementById("y_dist").innerText = data.y_dist;
-      if (data.dist !== undefined)
-        document.getElementById("dist").innerText = data.dist;
-      if (data.sd_active !== undefined) {
+      const setTextIfExists = (id, value) => {
+        if (value === undefined) return;
+        const el = document.getElementById(id);
+        if (el) {
+          el.innerText = value;
+        }
+      };
+
+      setTextIfExists("ax", data.ax);
+      setTextIfExists("ay", data.ay);
+      setTextIfExists("az", data.az);
+      setTextIfExists("w", data.w);
+      setTextIfExists("x", data.x);
+      setTextIfExists("y", data.y);
+      setTextIfExists("z", data.z);
+      setTextIfExists("roll", data.roll);
+      setTextIfExists("pitch", data.pitch);
+      setTextIfExists("yaw", data.yaw);
+      // index.html側のオイラー角表示欄 (ox/oy/oz) にも反映
+      setTextIfExists("ox", data.roll);
+      setTextIfExists("oy", data.pitch);
+      setTextIfExists("oz", data.yaw);
+      setTextIfExists("alt", data.altitude);
+      setTextIfExists("x_dist", data.x_dist);
+      setTextIfExists("y_dist", data.y_dist);
+      setTextIfExists("dist", data.dist);
+      if (data.sd_active !== undefined && btnSd) {
         if (data.sd_active !== isRemoteSdActive) {
           isRemoteSdActive = data.sd_active;
           if (isRemoteSdActive) {
@@ -98,7 +96,7 @@ function initWebSocket() {
           }
         }
       }
-      if (data.pwr_active !== undefined) {
+      if (data.pwr_active !== undefined && btnPwr) {
         if (data.pwr_active !== isRemotePwrActive) {
           isRemotePwrActive = data.pwr_active;
           if (isRemotePwrActive) {
@@ -110,13 +108,15 @@ function initWebSocket() {
           }
         }
       }
-        if (data.cam_active !== undefined) {
-          globalCameraActive = data.cam_active;
-        }
+      if (data.cam_active !== undefined) {
+        globalCameraActive = data.cam_active;
+      }
       if (data.msg !== undefined) {
         const statusBox = document.getElementById("status-msg");
-        statusBox.innerText += data.msg + "\n"; // メッセージを改行付きで追記
-        statusBox.scrollTop = statusBox.scrollHeight; // 最下部へ自動スクロール
+        if (statusBox) {
+          statusBox.innerText += data.msg + "\n"; // メッセージを改行付きで追記
+          statusBox.scrollTop = statusBox.scrollHeight; // 最下部へ自動スクロール
+        }
       }
     } catch (e) {
       console.error("JSON Error: ", e);
