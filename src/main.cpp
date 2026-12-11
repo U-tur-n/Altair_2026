@@ -169,7 +169,7 @@ SPI.begin();
     while(1);
   }
   // 静的ファイル配信より先に、CSVダウンロード用のURLを登録する。
-  server.on("/download", HTTP_GET, [](AsyncWebServerRequest *request) {
+  server.on("/dl", HTTP_GET, [](AsyncWebServerRequest *request) {
     File file = LittleFS.open(fileName, FILE_READ);
     if (!file || file.isDirectory()) {
       request->send(404, "text/plain", "data0.csv not found");
