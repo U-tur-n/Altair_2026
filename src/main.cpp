@@ -33,8 +33,8 @@ float roll;
 float pitch;
 float yaw;
 
-bool isRemoteSdActive = false; //記録開始用フラグ
-bool isRemotePwrActive = false;//電装動作用フラグ
+volatile bool isRemoteSdActive = false; //記録開始用フラグ
+volatile bool isRemotePwrActive = false;//電装動作用フラグ
 bool lastRemotePwrActive = false;
 bool lastRemoteSdActive = false;
 bool lastTactState = HIGH;
@@ -75,24 +75,30 @@ AwsFrameInfo *info = (AwsFrameInfo*)arg;
     Serial.println(message);
 
     // --- メッセージの内容に応じて変数を変更 ---
-if (message == "CMD_SD" ) { //|| isRemoteSdActive==true
-      unsigned long CMD_SDlasttime;
-    if (millis() - CMD_SDlasttime > 1000){
-      isRemoteSdActive = !isRemoteSdActive; // true/falseを反転
-      Serial.print("SD記録フラグが変更されました: ");
-      Serial.println(isRemoteSdActive ? "ON" : "OFF");
-      CMD_SDlasttime = millis();
+    if (message == "CMD_SD") { //|| isRemoteSdActive==true
+      static unsigned long CMD_SDlasttime = 0;
+      static bool hasReceivedCmdSd = false;
+      unsigned long now = millis();
+      if (!hasReceivedCmdSd || now - CMD_SDlasttime > 1000) {
+        isRemoteSdActive = !isRemoteSdActive; // true/falseを反転
+        Serial.print("SD記録フラグが変更されました: ");
+        Serial.println(isRemoteSdActive ? "ON" : "OFF");
+        CMD_SDlasttime = now;
+        hasReceivedCmdSd = true;
 
-      // ここにSD記録開始の処理や save() 関数を呼び出す処理を書くことができます
-    }
+        // ここにSD記録開始の処理や save() 関数を呼び出す処理を書くことができます
+      }
     } 
     else if (message == "CMD_PWR") {
-      unsigned long CMD_PWRlasttime = 0;
-      if (millis() - CMD_PWRlasttime > 1000) {
-      isRemotePwrActive = true;
-      Serial.print("電装動作フラグが変更されました: ");
-      Serial.println(isRemotePwrActive ? "ON" : "OFF");
-        CMD_PWRlasttime = millis();
+      static unsigned long CMD_PWRlasttime = 0;
+      static bool hasReceivedCmdPwr = false;
+      unsigned long now = millis();
+      if (!hasReceivedCmdPwr || now - CMD_PWRlasttime > 1000) {
+        isRemotePwrActive = true;
+        Serial.print("電装動作フラグが変更されました: ");
+        Serial.println(isRemotePwrActive ? "ON" : "OFF");
+        CMD_PWRlasttime = now;
+        hasReceivedCmdPwr = true;
       }
     }
 
@@ -348,7 +354,7 @@ lastTactState = digitalRead(tact);
     Serial.print(y_dist, 1);
     Serial.print(", ");
     Serial.print(dist, 1);
-    Serial.print(",");
+    Serial.print(", ");
     Serial.print(ax, 2);
     Serial.print(", ");
     Serial.print(ay, 2);
