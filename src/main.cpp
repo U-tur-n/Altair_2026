@@ -208,8 +208,7 @@ server.serveStatic("/", LittleFS, "/")
   if (!SD.begin(SD_CS)) {
     Serial.println("SD Card not found");
     sendStatusMessage("SD Card not found");
-    while (1)
-      ;
+
   }
   Serial.println("OK");
     sendStatusMessage("OK");
@@ -279,8 +278,7 @@ if (isRemoteSdActive == true && lastRemoteSdActive == false) {
     if (fp == false) {
       Serial.println("cannot open the file");
       sendStatusMessage("cannot open the file");
-      while (1)
-        ;
+
     }
   }
   fp.println("millis, altitude, latitude, longitude, x_dist, y_dist, dist, ax, ay, az, w, x, y, z, roll, pitch, yaw");
