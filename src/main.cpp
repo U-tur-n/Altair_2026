@@ -33,9 +33,11 @@ float roll;
 float pitch;
 float yaw;
 
-bool isRemoteSdActive = false; //記録開始用フラグ
-bool isRemotePwrActive = false;//電装動作用フラグ
+volatile bool isRemoteSdActive = false; //記録開始用フラグ
+volatile bool isRemotePwrActive = false;//電装動作用フラグ
 bool lastRemotePwrActive = false;
+bool lastRemoteSdActive = false;
+bool lastTactState = HIGH;
 
 bool last_camera_in_use = false;
 
@@ -73,24 +75,30 @@ AwsFrameInfo *info = (AwsFrameInfo*)arg;
     Serial.println(message);
 
     // --- メッセージの内容に応じて変数を変更 ---
-if (message == "CMD_SD" ) { //|| isRemoteSdActive==true
-      unsigned long CMD_SDlasttime;
-    if (millis() - CMD_SDlasttime > 1000){
-      isRemoteSdActive = !isRemoteSdActive; // true/falseを反転
-      Serial.print("SD記録フラグが変更されました: ");
-      Serial.println(isRemoteSdActive ? "ON" : "OFF");
-      CMD_SDlasttime = millis();
+    if (message == "CMD_SD") { //|| isRemoteSdActive==true
+      static unsigned long CMD_SDlasttime = 0;
+      static bool hasReceivedCmdSd = false;
+      unsigned long now = millis();
+      if (!hasReceivedCmdSd || now - CMD_SDlasttime > 1000) {
+        isRemoteSdActive = !isRemoteSdActive; // true/falseを反転
+        Serial.print("SD記録フラグが変更されました: ");
+        Serial.println(isRemoteSdActive ? "ON" : "OFF");
+        CMD_SDlasttime = now;
+        hasReceivedCmdSd = true;
 
-      // ここにSD記録開始の処理や save() 関数を呼び出す処理を書くことができます
-    }
+        // ここにSD記録開始の処理や save() 関数を呼び出す処理を書くことができます
+      }
     } 
     else if (message == "CMD_PWR") {
-      unsigned long CMD_PWRlasttime = 0;
-      if (millis() - CMD_PWRlasttime > 1000) {
-      isRemotePwrActive = true;
-      Serial.print("電装動作フラグが変更されました: ");
-      Serial.println(isRemotePwrActive ? "ON" : "OFF");
-        CMD_PWRlasttime = millis();
+      static unsigned long CMD_PWRlasttime = 0;
+      static bool hasReceivedCmdPwr = false;
+      unsigned long now = millis();
+      if (!hasReceivedCmdPwr || now - CMD_PWRlasttime > 1000) {
+        isRemotePwrActive = true;
+        Serial.print("電装動作フラグが変更されました: ");
+        Serial.println(isRemotePwrActive ? "ON" : "OFF");
+        CMD_PWRlasttime = now;
+        hasReceivedCmdPwr = true;
       }
     }
 
@@ -161,7 +169,7 @@ SPI.begin();
     while(1);
   }
   // 静的ファイル配信より先に、CSVダウンロード用のURLを登録する。
-  server.on("/download", HTTP_GET, [](AsyncWebServerRequest *request) {
+  server.on("/dl", HTTP_GET, [](AsyncWebServerRequest *request) {
     File file = LittleFS.open(fileName, FILE_READ);
     if (!file || file.isDirectory()) {
       request->send(404, "text/plain", "data0.csv not found");
@@ -200,8 +208,7 @@ server.serveStatic("/", LittleFS, "/")
   if (!SD.begin(SD_CS)) {
     Serial.println("SD Card not found");
     sendStatusMessage("SD Card not found");
-    while (1)
-      ;
+
   }
   Serial.println("OK");
     sendStatusMessage("OK");
@@ -242,56 +249,54 @@ server.serveStatic("/", LittleFS, "/")
   //ボーレートを115200
 
     //タクトスイッチが押されたら計測開始
-  Serial.print("Opening the file...");
-    sendStatusMessage("Opening the file...");
-  fp = SD.open(fileName, FILE_WRITE);
-  fp_fs = LittleFS.open(fileName, FILE_WRITE);
-  if (fp == false) {
-    Serial.println("cannot open the file");
-    sendStatusMessage("cannot open the file");
-  }
-  if (fp_fs == false) {
-    Serial.println("cannot open the file in LittleFS");
-    sendStatusMessage("cannot open the file in LittleFS");
-  }
-  fp.println("millis, altitude, latitude, longitude, x_dist, y_dist, dist, ax, ay, az, w, x, y, z, roll, pitch, yaw");
-  fp_fs.println("millis, altitude, latitude, longitude, x_dist, y_dist, dist, ax, ay, az, w, x, y, z, roll, pitch, yaw");
+
   Serial.println("OK");
   sendStatusMessage("OK");
 
-  Serial.println("press the tact switch...");
-  sendStatusMessage("press the button...");
-  while(digitalRead(tact) == HIGH && isRemoteSdActive == false) {
-    if(camera_in_use != last_camera_in_use){
-      sendStatusMessage(camera_in_use ? "Camera is active" : "Camera is inactive");
-      last_camera_in_use = camera_in_use;
-    }
-    String jsonString = "{";
-    jsonString += "\"sd_active\":" + String(isRemoteSdActive ? "true" : "false") + ",";
-    jsonString += "\"cam_active\":" + String(camera_in_use ? "true" : "false");
-    jsonString += "}";
-    ws.textAll(jsonString);
-    delay(50);
-  }
-  delay(10);
-  while(digitalRead(tact) == LOW)
-  ;
-  isRemoteSdActive = true; // リモートSD記録フラグを強制的にtrueに設定
-        String jsonString = "{";
-    jsonString += "\"sd_active\":" + String(isRemoteSdActive ? "true" : "false") + ",";
-    jsonString += "\"cam_active\":" + String(camera_in_use ? "true" : "false");
-    jsonString += "}";
-    ws.textAll(jsonString);
-  sendStatusMessage("start");
+  Serial.println("press the tact switch to start SD recording...");
+  sendStatusMessage("press the button to start SD recording...");
 }
 
 void loop() {
   // put your main code here, to run repeatedly:
   ws.cleanupClients();
+
+  if (digitalRead(tact) == LOW && lastTactState == HIGH) {
+  delay(5);
+  if (digitalRead(tact) == LOW) {
+    isRemoteSdActive = !isRemoteSdActive; // true/falseを反転
+  }
+}
+if (isRemoteSdActive == true && lastRemoteSdActive == false) {
+    Serial.print("Opening the file...");
+    sendStatusMessage("Opening the file...");
+  fp = SD.open(fileName, FILE_APPEND);
+  fp_fs = LittleFS.open(fileName, FILE_APPEND);
+  if (fp_fs == false) {
+    Serial.println("cannot open the file in LittleFS");
+    sendStatusMessage("cannot open the file in LittleFS");
+    if (fp == false) {
+      Serial.println("cannot open the file");
+      sendStatusMessage("cannot open the file");
+
+    }
+  }
+  fp.println("millis, altitude, latitude, longitude, x_dist, y_dist, dist, ax, ay, az, w, x, y, z, roll, pitch, yaw");
+  fp_fs.println("millis, altitude, latitude, longitude, x_dist, y_dist, dist, ax, ay, az, w, x, y, z, roll, pitch, yaw");
+  Serial.println("start");
+  sendStatusMessage("start");
+  lastRemoteSdActive = true;
+}
+if(isRemoteSdActive == false && lastRemoteSdActive == true){
+      Serial.println("stop");
+      sendStatusMessage("stop");
+      save(true);
+}
+
+lastRemoteSdActive = isRemoteSdActive;
+lastTactState = digitalRead(tact);
+
   if(millis() - lastTime >= 50){
-    measureData.push_back(millis());
-    Serial.print(millis());
-    Serial.print(", ");
 
     BME::execute();
     GPS::execute();
@@ -313,7 +318,10 @@ void loop() {
     pitch = BNO::pitch;
     yaw = BNO::yaw;
 
-    float ln;
+    Serial.print(millis());
+    if (isRemoteSdActive == true){
+    measureData.push_back(millis());
+    Serial.print(", ");
     measureData.push_back(altitude);
     measureData.push_back(latitude);
     measureData.push_back(longitude);
@@ -331,6 +339,7 @@ void loop() {
     measureData.push_back(pitch);
     measureData.push_back(yaw);
     measureData.push_back(9999); //この値を受け取ったらcsvで改行
+  }
 
     Serial.print(altitude, 2);
     Serial.print(", ");
@@ -343,7 +352,7 @@ void loop() {
     Serial.print(y_dist, 1);
     Serial.print(", ");
     Serial.print(dist, 1);
-    Serial.print(",");
+    Serial.print(", ");
     Serial.print(ax, 2);
     Serial.print(", ");
     Serial.print(ay, 2);
@@ -401,16 +410,6 @@ void loop() {
       last_camera_in_use = camera_in_use;
     }
 
-    if(digitalRead(tact) == LOW || isRemoteSdActive == false){
-      Serial.println("stop");
-      sendStatusMessage("stop");
-      
-    
-  while(digitalRead(tact) == LOW)
-  ;
-      save(true);
-    }
-
     if(measureData.size() >= 5000){
       save(false);
     }
@@ -438,8 +437,8 @@ if (isRemotePwrActive != lastRemotePwrActive) {
   // WiFi.mode(WIFI_AP);
   // WiFi.softAP(ssid);
 }
-
-  // リモートSD記録がONの場合、指定間隔でタイムラプスを保存
+delay(5);
+// リモートSD記録がONの場合、指定間隔でタイムラプスを保存
 }
 
 // put function definitions here:
@@ -483,29 +482,6 @@ void save(bool end) {
 
     Serial.println("press the tact switch to restart...");
     sendStatusMessage("press the button to restart...");
-    while (digitalRead(tact) == HIGH && isRemoteSdActive == false) {
-      if(camera_in_use != last_camera_in_use){
-      sendStatusMessage(camera_in_use ? "Camera is active" : "Camera is inactive");
-      last_camera_in_use = camera_in_use;
-    }
-    String jsonString = "{";
-    jsonString += "\"sd_active\":" + String(isRemoteSdActive ? "true" : "false") + ",";
-    jsonString += "\"cam_active\":" + String(camera_in_use ? "true" : "false");
-    jsonString += "}";
-
-    // 接続されているすべてのブラウザへデータを送信
-    ws.textAll(jsonString);
-      delay(50);
-    }
-    delay(10);
-  while(digitalRead(tact) == LOW)
-  ;
-  isRemoteSdActive = true; // リモートSD記録フラグを強制的にtrueに設定
-        String jsonString = "{";
-    jsonString += "\"sd_active\":" + String(isRemoteSdActive ? "true" : "false") + ",";
-    jsonString += "\"cam_active\":" + String(camera_in_use ? "true" : "false");
-    jsonString += "}";
-    ws.textAll(jsonString);
-  sendStatusMessage("start");
-}
+    lastTactState = digitalRead(tact);
+  }
 }

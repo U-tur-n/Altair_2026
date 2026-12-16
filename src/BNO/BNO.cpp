@@ -13,7 +13,7 @@ float roll = 0.0f;
 float pitch = 0.0f;
 float yaw = 0.0f;
 
-const uint8_t BNO_I2C_ADDR = 0x29; //0x29だとだめだった
+const uint8_t BNO_I2C_ADDR = 0x28; //0x29だとだめだった
 Adafruit_BNO055 bno = Adafruit_BNO055(-1, BNO_I2C_ADDR, &Wire);
 
 bool BNObegin(){
@@ -84,9 +84,9 @@ bool BNObegin(){
 void execute(){
   imu::Vector<3> a = bno.getVector(Adafruit_BNO055::VECTOR_ACCELEROMETER);
 
-  float ax = a.x();
-  float ay = a.y();
-  float az = a.z();
+  ax = a.x();
+  ay = a.y();
+  az = a.z();
 
   // Serial.print("Accel: ");
   // Serial.print(ax); Serial.print(", ");
@@ -95,17 +95,17 @@ void execute(){
 
   imu::Quaternion q = bno.getQuat();
 
-  float w = q.w();
-  float x = q.x();
-  float y = q.y();
-  float z = q.z();
+  w = q.w();
+  x = q.x();
+  y = q.y();
+  z = q.z();
 
-  float yaw   = atan2(2.0f * (w*z + x*y), 1.0f - 2.0f*(y*y + z*z));
+  yaw   = atan2(2.0f * (w*z + x*y), 1.0f - 2.0f*(y*y + z*z));
   float sinp  = 2.0f * (w*y - z*x);
   if (sinp > 1) sinp = 1;
   if (sinp < -1) sinp = -1;
-  float pitch = asin(sinp);
-  float roll  = atan2(2.0f * (w*x + y*z), 1.0f - 2.0f*(x*x + y*y));
+  pitch = asin(sinp);
+  roll  = atan2(2.0f * (w*x + y*z), 1.0f - 2.0f*(x*x + y*y));
 
   roll  *= 180.0f / PI;
   pitch *= 180.0f / PI;
