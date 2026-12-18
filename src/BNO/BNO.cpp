@@ -115,7 +115,7 @@ void execute(){
   // Serial.print(yaw); Serial.print(", ");
   // Serial.print(pitch); Serial.print(", ");
   // Serial.println(roll);
-  delay(70);
+  delay(70);//コメントテスト
 
   Serial.print("Q: ");
   Serial.print(w, 4); Serial.print(", ");
